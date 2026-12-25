@@ -1,0 +1,15 @@
+name: inspect
+on: [push, workflow_dispatch]
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          ls firmware/src tools tests web | head -200
+          echo ==== KITS; grep -rn -i "TRAP\|\"808\"\|BOOMBAP" firmware/src/*.c firmware/src/*.h | head -60
+          echo ==== CLAVE; grep -rn -i "clave\|rim\|cowbell\|shaker\|snap" firmware/src/drum*.c firmware/src/*.h | head -60
+          echo ==== BOOT; grep -rn "SLOOP" firmware/src/*.c | grep -i "logo\|boot\|splash\|about\|draw" | head -30
+          echo ==== PRESETS; grep -rln "preset" firmware/src | head; grep -n "^static const\|^const" firmware/src/presets*.c 2>/dev/null | head -40
+          echo ==== WEBTITLE; grep -rn "<title>" web | head
+          echo ==== PREVIEWTESTS; cat tests/run_preview_tests.sh | head -60
