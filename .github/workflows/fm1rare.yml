@@ -1,0 +1,43 @@
+name: FM-1Rare build
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  preview:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: mymindstorm/setup-emsdk@v14
+      - name: Pin
+        run: git log -1 --format='%H %s' | tee PIN.txt
+      - name: Build preview (firmware DSP to WASM)
+        run: set -o pipefail; python3 tools/build_preview.py 2>&1 | tee preview_build.log
+      - name: Preview tests
+        run: set -o pipefail; bash tests/run_preview_tests.sh 2>&1 | tee preview_tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preview, path: "build/preview\nPIN.txt\n*.log" }
+  firmware:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Deps
+        run: sudo apt-get update && sudo apt-get install -y valgrind python3-pil
+      - name: JieLi toolchain
+        run: set -o pipefail; bash tools/get_toolchain.sh 2>&1 | tail -30
+      - name: AC79 SDK
+        run: git clone --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+      - name: Build firmware
+        run: set -o pipefail; ./build.sh 2>&1 | tee build.log
+      - name: Regression and host tests
+        run: set -o pipefail; AC79_SDK=~/fw-AC79_AIoT_SDK sh tests/run_tests.sh 2>&1 | tee tests.log
+      - name: Checksums and sizes
+        if: always()
+        run: (cd build && sha256sum *.fwsc *.bin loader/*.bin; ls -l *.fwsc *.bin) | tee SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: firmware, path: "build/*.fwsc\nbuild/*.bin\nSHA256SUMS.txt\n*.log" }
